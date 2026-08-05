@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Background Remover</title>
+  <style>
+    :root {
+      --ink: #14201a;
+      --accent: #0f6b4c;
+      --line: rgba(20, 32, 26, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "Avenir Next", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1000px 500px at 10% -10%, #d9e8df 0%, transparent 55%),
+        radial-gradient(900px 480px at 100% 0%, #f0dcc4 0%, transparent 50%),
+        linear-gradient(160deg, #efe9dc, #e7efe9 45%, #f7f3ea);
+    }
+    main {
+      width: min(920px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 3rem 0 4rem;
+    }
+    h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: -0.03em;
+      margin: 0 0 0.4rem;
+    }
+    p.lead {
+      margin: 0 0 1.75rem;
+      max-width: 38rem;
+      line-height: 1.5;
+      opacity: 0.8;
+    }
+    .drop {
+      border: 1.5px dashed var(--line);
+      background: rgba(255,255,255,0.55);
+      backdrop-filter: blur(8px);
+      border-radius: 18px;
+      padding: 2.25rem 1.5rem;
+      text-align: center;
+      transition: border-color .15s, background .15s;
+      cursor: pointer;
+    }
+    .drop.drag, .drop:hover {
+      border-color: var(--accent);
+      background: rgba(255,255,255,0.8);
+    }
+    .drop strong { display: block; font-size: 1.15rem; margin-bottom: .35rem; }
+    .drop span { opacity: .7; font-size: .95rem; }
+    input[type=file] { display: none; }
+    .actions {
+      display: flex;
+      gap: .75rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+      justify-content: center;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: .8rem 1.25rem;
+      font-weight: 650;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .status {
+      min-height: 1.4rem;
+      margin: 1rem 0 0;
+      text-align: center;
+      font-size: .95rem;
+      opacity: .85;
+    }
+    .preview {
+      margin-top: 1.5rem;
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    }
+    figure {
+      margin: 0;
+      background: rgba(255,255,255,0.55);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    figure .frame {
+      aspect-ratio: 4/3;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(45deg, #ddd 25%, transparent 25%),
+        linear-gradient(-45deg, #ddd 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #ddd 75%),
+        linear-gradient(-45deg, transparent 75%, #ddd 75%);
+      background-size: 22px 22px;
+      background-position: 0 0, 0 11px, 11px -11px, -11px 0;
+      background-color: #f7f7f7;
+    }
+    figure img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    figcaption {
+      padding: .7rem .9rem;
+      font-size: .85rem;
+      border-top: 1px solid var(--line);
+      opacity: .8;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Background Remover</h1>
+    <p class="lead">Runs fully in your browser. Images never leave your device.</p>
+
+    <label class="drop" id="drop">
+      <strong>Drop an image here</strong>
+      <span>or click to choose a file (PNG, JPG, WEBP)</span>
+      <input id="file" type="file" accept="image/*" />
+    </label>
+
+    <div class="actions">
+      <button id="run" disabled>Remove background</button>
+      <a id="download" hidden><button type="button" class="secondary">Download PNG</button></a>
+    </div>
+    <p class="status" id="status">Ready.</p>
+
+    <div class="preview">
+      <figure>
+        <div class="frame"><img id="before" alt="Original preview" /></div>
+        <figcaption>Original</figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img id="after" alt="Result preview" /></div>
+        <figcaption>No background</figcaption>
+      </figure>
+    </div>
+  </main>
+
+  <script type="module">
+    import { removeBackground } from 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm';
+
+    const drop = document.getElementById('drop');
+    const fileInput = document.getElementById('file');
+    const runBtn = document.getElementById('run');
+    const status = document.getElementById('status');
+    const before = document.getElementById('before');
+    const after = document.getElementById('after');
+    const download = document.getElementById('download');
+    let selected = null;
+
+    function setFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        status.textContent = 'Please choose an image file.';
+        return;
+      }
+      selected = file;
+      runBtn.disabled = false;
+      download.hidden = true;
+      after.removeAttribute('src');
+      before.src = URL.createObjectURL(file);
+      status.textContent = file.name;
+    }
+
+    drop.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.add('drag');
+    }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.remove('drag');
+    }));
+    drop.addEventListener('drop', (e) => setFile(e.dataTransfer.files[0]));
+
+    runBtn.addEventListener('click', async () => {
+      if (!selected) return;
+      runBtn.disabled = true;
+      status.textContent = 'Loading model / removing background… first run can take a bit.';
+      try {
+        const blob = await removeBackground(selected, {
+          progress: (key, current, total) => {
+            if (!total) return;
+            const pct = Math.round((current / total) * 100);
+            status.textContent = `${key}: ${pct}%`;
+          },
+        });
+        const url = URL.createObjectURL(blob);
+        after.src = url;
+        download.href = url;
+        download.download = (selected.name.replace(/\.[^.]+$/, '') || 'image') + '-nobg.png';
+        download.hidden = false;
+        status.textContent = 'Done.';
+      } catch (err) {
+        status.textContent = 'Failed: ' + (err?.message || err);
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
